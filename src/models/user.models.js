@@ -1,101 +1,111 @@
-import e from "express";
-import mongoose, {Schema} from "mongoose";
-
-import bycrypt from "bcrypt";
+import mongoose, { Schema } from "mongoose";
+import brcypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import crypto from "crypto";  
-const userSchema = new Schema({
+import crypto from "crypto";
+
+const userSchema = new Schema(
+  {
     avatar: {
-        type: {
-            url: String,
-            location: String
-        },
-        default: {
-            url: "https://placehold.co/200x200",
-            location: ""
-        }
+      type: {
+        url: String,
+        localPath: String,
+      },
+      default: {
+        url: `https://placehold.co/200x200`,
+        localPath: "",
+      },
     },
     username: {
-        type: String,
-        required: true,
-        unique: true,
-        lowercase: true,
-        trim: true,
-        index: true
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+      index: true,
     },
     email: {
-        type: String,
-        required: true,
-        unique: true,
-        trim: true,
-        lowercase: true,
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
     },
     fullName: {
-        type: String,
-        trim: true
+      type: String,
+      trim: true,
     },
     password: {
-        type: String,
-        required: [true, "Password is required"],
-        minlength: [6, "Password must be at least 6 characters long"]
+      type: String,
+      required: [true, "Password is required"],
     },
     isEmailVerified: {
-        type: Boolean,
-        default: false
+      type: Boolean,
+      default: false,
     },
-    refreshTokens: {
-        type: [String],
-        default: []
+    refreshToken: {
+      type: String,
     },
-    forgetPasswordToken: {
-        type: String,
-        default: null
+    forgotPasswordToken: {
+      type: String,
     },
-    forgetPasswordTokenExpiry: {
-        type: Date,
-        default: null
+    forgotPasswordExpiry: {
+      type: Date,
     },
     emailVerificationToken: {
-        type: String,
-        default: null
+      type: String,
     },
-    emailVerificationTokenExpiry: {
-        type: Date,
-        default: null
-    }
-}, {
-    timestamps: true
-}) 
+    emailVerificationExpiry: {
+      type: Date,
+    },
+  },
+  {
+    timestamps: true,
+  },
+);
 
-userSchema.pre("save", async(next) => {
-if(!this.isModified("password"))
-    return next();
-    this.password = await bycrypt.hash(this.password, 10)
-    next();
-    
+userSchema.pre("save", async function (next) {
+  if (!this.isModified("password")) return next();
+
+  this.password = await brcypt.hash(this.password, 10);
+  next();
 });
 
 userSchema.methods.isPasswordCorrect = async function (password) {
-   return await bycrypt.compare(password, this.password)
-}
+  return await brcypt.compare(password, this.password);
+};
 
 userSchema.methods.generateAccessToken = function () {
-    return jwt.sign(
-        {
-        _id: this._id,
-        email: this.email
-        ,username: this.username}, 
-        process.env.ACCESS_TOKEN_SECRET,
-         {expiresIn: process.env.ACCESS_TOKEN_EXPIRY}
-        )
-}
+  return jwt.sign(
+    {
+      _id: this._id,
+      email: this.email,
+      username: this.username,
+    },
+    process.env.ACCESS_TOKEN_SECRET,
+    { expiresIn: process.env.ACCESS_TOKEN_EXPIRY },
+  );
+};
 
 userSchema.methods.generateRefreshToken = function () {
-    return jwt.sign({userId: this._id,email: this.email,username: this.username}, process.env.REFRESH_TOKEN_SECRET, {expiresIn: process.env.REFRESH_TOKEN_EXPIRY})
-}
-userSchema.methods.generateTemporaryToken = function (type) {
-    const unHashedToken = crypto.randomBytes(20).toString("hex");
-    const hashedToken = crypto.createHash("sha256").update(unHashedToken).digest("hex");
-}
+  return jwt.sign(
+    {
+      _id: this._id,
+    },
+    process.env.REFRESH_TOKEN_SECRET,
+    { expiresIn: process.env.REFRESH_TOKEN_EXPIRY },
+  );
+};
 
-export const user = mongoose.model("User", userSchema); 
+userSchema.methods.generateTemporaryToken = function () {
+    const unHashedToken = crypto.randomBytes(20).toString("hex")
+
+    const hashedToken = crypto
+        .createHash("sha256")
+        .update(unHashedToken)
+        .digest("hex")
+
+    const tokenExpiry = Date.now() + (20*60*1000) //20 mins
+    return {unHashedToken, hashedToken, tokenExpiry}
+};
+
+export const User = mongoose.model("User", userSchema);
